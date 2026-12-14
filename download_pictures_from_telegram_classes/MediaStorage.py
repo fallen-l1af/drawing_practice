@@ -14,6 +14,7 @@ class MediaStorage:
 
     @staticmethod
     def sanitize_name(name: str) -> str:
+        """Заменяет символы, недопустимые в именах файлов, на подчеркивания."""
         return re.sub(r'[\\/*?:"<>|]', "_", name).strip()
 
     def get_channel_dir(self, channel_title: str, create: bool = True) -> Path:
@@ -78,7 +79,7 @@ class MediaStorage:
         log_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     def get_recent_channels(self, limit: int = 9) -> list[dict]:
-        """Возвращает список до 9 последних использованных каналов."""
+        """Возвращает список последних использованных каналов (не больше `limit`)."""
         recent_path = self.base_path / self.RECENT_FILENAME
         if not recent_path.exists():
             return []

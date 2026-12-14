@@ -13,8 +13,10 @@ class InteractiveCLI:
     def _ask_int(prompt: str, min_val: int = 0) -> int:
         while True:
             raw = input(prompt).strip()
-            if raw.isdigit() and int(raw) >= min_val:
-                return int(raw)
+            if raw.isdigit():
+                value = int(raw)
+                if value >= min_val:
+                    return value
             print(f"Ошибка: введите целое число >= {min_val}.")
 
     def run(self) -> None:
