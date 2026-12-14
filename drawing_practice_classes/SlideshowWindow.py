@@ -21,6 +21,7 @@ class SlideshowWindow(QWidget):
         seconds_per_image: int,
         prefetch_ahead: int = 3,
         zoom_factor: int = 3,
+        prefetch_behind: int = 3,
     ):
         super().__init__()
         self.pool = pool
@@ -28,6 +29,8 @@ class SlideshowWindow(QWidget):
         self.seconds_per_image = seconds_per_image
         # Сколько будущих (ещё не показанных) картинок подгружать в кэш заранее.
         self.prefetch_ahead = prefetch_ahead
+        # Сколько предыдущих картинок из истории держать в кэше для листания назад.
+        self.prefetch_behind = prefetch_behind
 
         # Состояние сессии.
         self.current_index = 0
@@ -92,6 +95,26 @@ class SlideshowWindow(QWidget):
         """Ставит картинку в фоновую очередь, если её ещё нет в кэше."""
         self.cache.request(path, self._size(), priority)
 
+    def _history_window(self) -> list[Path]:
+        """Картинки истории вокруг текущей позиции: до N назад и до N вперёд."""
+        if self.prefetch_behind <= 0 and self.prefetch_ahead <= 0:
+            return []
+        start = max(0, self.history_pos - self.prefetch_behind)
+        stop = min(len(self.history), self.history_pos + 1 + self.prefetch_ahead)
+        return self.history[start:stop]
+
+    def _retained_paths(self) -> set[Path]:
+        """Картинки, которые разрешено держать в кэше: текущая, будущие и история."""
+        paths = set(self.pool.peek_upcoming(self.prefetch_ahead))
+        paths.update(self._history_window())
+        if self._current_display_path is not None:
+            paths.add(self._current_display_path)
+        return paths
+
+    def _apply_retention(self) -> None:
+        """Сужает кэш до окна «предыдущие + текущая + следующие»."""
+        self.cache.set_retention(self._retained_paths(), self._size())
+
     def _prefetch_upcoming(self) -> None:
         """Подгружает несколько будущих картинок из пула.
 
@@ -102,11 +125,9 @@ class SlideshowWindow(QWidget):
             self._prefetch(path, priority=self.prefetch_ahead - i)
 
     def _prefetch_neighbors(self) -> None:
-        """Заранее подгружает предыдущую и следующую картинки из истории."""
-        for offset in (-1, 1):
-            idx = self.history_pos + offset
-            if 0 <= idx < len(self.history):
-                self._prefetch(self.history[idx])
+        """Заранее подгружает картинки истории вокруг текущей позиции."""
+        for path in self._history_window():
+            self._prefetch(path)
 
     def _on_pixmap_ready(self, path: Path, size: QSize, pixmap) -> None:
         # Показываем, только если актуальны и картинка, и размер окна.
@@ -122,6 +143,8 @@ class SlideshowWindow(QWidget):
     def _display(self, path: Path) -> None:
         """Отображает картинку, не трогая таймер и историю."""
         self._current_display_path = path
+        # Сужаем кэш до актуального окна, чтобы память не росла с числом картинок.
+        self._apply_retention()
         # Текущая картинка всегда грузится с максимальным приоритетом.
         cached = self.cache.request(path, self._size(), priority=self.prefetch_ahead + 10)
         if cached is not None:
@@ -241,10 +264,6 @@ class SlideshowWindow(QWidget):
         """Прячет курсор (вызывается таймером через секунду после движения)."""
         self.setCursor(Qt.CursorShape.BlankCursor)
 
-    def mouseMoveEvent(self, event) -> None:
-        self._reveal_cursor()
-        super().mouseMoveEvent(event)
-
     # --- жизненный цикл окна и ввод ---------------------------------------
 
     def resizeEvent(self, event) -> None:
@@ -252,7 +271,8 @@ class SlideshowWindow(QWidget):
         self.hud.setGeometry(self.rect())
         self.hud.raise_()
         if self._current_display_path is not None:
-            # Переприменяем картинку под новый размер (из кэша или с загрузкой).
+            # Размер сменился — старые варианты pixmap-ов больше не нужны.
+            self._apply_retention()
             cached = self.cache.request(
                 self._current_display_path,
                 self._size(),

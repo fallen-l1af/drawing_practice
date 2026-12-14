@@ -1,5 +1,6 @@
 from drawing_practice_classes.ImagePool import ImagePool
 from drawing_practice_classes.SlideshowWindow import SlideshowWindow
+from drawing_practice_classes.UiStrings import HINT_TEXT
 
 
 from PyQt6.QtCore import Qt
@@ -62,10 +63,7 @@ class LauncherWindow(QWidget):
 
         # Нижняя строка управления: подсказка слева, кнопка-стрелка справа.
         # Она всегда на месте — секция доп. настроек раскрывается ПОД ней.
-        hint = QLabel(
-            "[Пробел] Пауза   |   [←] Назад   |   [→] Пропустить / Вперёд"
-            "   |   [ЛКМ] Увеличить / Сброс   |   [Esc] Выход"
-        )
+        hint = QLabel(HINT_TEXT)
         hint.setStyleSheet("color: #777777; font-size: 12px;")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -89,8 +87,10 @@ class LauncherWindow(QWidget):
         advanced_form = QFormLayout(self.advanced_section)
         advanced_form.setContentsMargins(0, 0, 0, 0)
         self.prefetch_input = QLineEdit("3")
+        self.prefetch_behind_input = QLineEdit("3")
         self.zoom_input = QLineEdit("3")
-        advanced_form.addRow("Предзагрузка (картинок вперёд):", self.prefetch_input)
+        advanced_form.addRow("Предзагрузка вперёд (картинок):", self.prefetch_input)
+        advanced_form.addRow("Кэш назад (картинок истории):", self.prefetch_behind_input)
         advanced_form.addRow("Множитель увеличения (клик по картинке):", self.zoom_input)
         self.advanced_section.setVisible(False)
         self._layout.addWidget(self.advanced_section)
@@ -140,6 +140,10 @@ class LauncherWindow(QWidget):
             QMessageBox.critical(self, "Ошибка", "Введите корректное число предзагружаемых картинок (целое число >= 0).")
             return
 
+        if not self.prefetch_behind_input.text().isdigit():
+            QMessageBox.critical(self, "Ошибка", "Введите корректный размер кэша назад (целое число >= 0).")
+            return
+
         if not self.zoom_input.text().isdigit() or int(self.zoom_input.text()) < 2:
             QMessageBox.critical(self, "Ошибка", "Введите корректный множитель увеличения (целое число >= 2).")
             return
@@ -147,6 +151,7 @@ class LauncherWindow(QWidget):
         target_count = int(self.count_input.text())
         seconds = int(self.seconds_input.text())
         prefetch_ahead = int(self.prefetch_input.text())
+        prefetch_behind = int(self.prefetch_behind_input.text())
         zoom_factor = int(self.zoom_input.text())
 
         is_sequential = self.mode_combo.currentIndex() == 1
@@ -170,6 +175,7 @@ class LauncherWindow(QWidget):
             seconds_per_image=seconds,
             prefetch_ahead=prefetch_ahead,
             zoom_factor=zoom_factor,
+            prefetch_behind=prefetch_behind,
         )
         self.slideshow.start()
         self.hide()

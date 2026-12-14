@@ -2,10 +2,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QWidget
 
 
-HINT_TEXT = (
-    "[Пробел] Пауза   |   [←] Назад   |   [→] Пропустить / Вперёд"
-    "   |   [ЛКМ] Увеличить / Сброс   |   [Esc] Выход"
-)
+from drawing_practice_classes.UiStrings import HINT_TEXT
+
 
 _HUD_STYLE = """
     QLabel {{
